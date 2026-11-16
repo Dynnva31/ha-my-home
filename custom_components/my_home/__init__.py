@@ -26,6 +26,8 @@ from homeassistant.util.ssl import client_context
 
 from .apns import APNs, KeyError_, encrypt, load_key
 from .const import (
+    APPS,
+    DEFAULT_APP,
     CONF_KEY_ID,
     CONF_KEY_PATH,
     CONF_TEAM_ID,
@@ -57,6 +59,8 @@ REGISTER_SCHEMA = vol.Schema(
         vol.Required("key"): cv.string,
         vol.Optional("sandbox", default=False): cv.boolean,
         vol.Optional("name", default="iPhone"): vol.All(cv.string, vol.Length(max=60)),
+        # Which app of the house this phone registration belongs to.
+        vol.Optional("app", default=DEFAULT_APP): vol.In(list(APPS)),
     }
 )
 
@@ -78,9 +82,12 @@ NOTIFY_SCHEMA = vol.Schema(
         vol.Optional("level", default="active"): vol.In(LEVELS),
         vol.Optional("sound", default=True): cv.boolean,
         vol.Optional("actions", default=[]): vol.All(cv.ensure_list, [ACTION_SCHEMA], vol.Length(max=4)),
-        # Someone without My Home yet (or whose phone could not be reached)
+        # The app that shows the notice ("home" = My Home, "menu" = Menu).
+        vol.Optional("app", default=DEFAULT_APP): vol.In(list(APPS)),
+        # Someone without the app yet (or whose phone could not be reached)
         # still gets the notice, through the Home Assistant companion app.
-        vol.Optional("fallback", default=True): cv.boolean,
+        # Default: on for My Home, off for the other apps.
+        vol.Optional("fallback"): cv.boolean,
     }
 )
 
@@ -168,7 +175,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     async def register(call: ServiceCall) -> ServiceResponse:
         user_id = call.context.user_id
         if user_id is None:
-            raise ServiceValidationError("Only the My Home app registers phones")
+            raise ServiceValidationError("Only the apps register phones")
         try:
             raw = base64.b64decode(call.data["key"], validate=True)
         except ValueError as err:
@@ -186,6 +193,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             "key": call.data["key"],
             "sandbox": call.data["sandbox"],
             "name": call.data["name"],
+            "app": call.data["app"],
             "user_id": user_id,
             "updated": time.time(),
         }
@@ -203,7 +211,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     async def notify(call: ServiceCall) -> ServiceResponse:
         d = call.data
-        targets = list(hub.devices.items())
+        app = d["app"]
+        topic = APPS[app]["topic"]
+        fallback_on = d.get("fallback", app == DEFAULT_APP)
+        targets = [(k, v) for k, v in hub.devices.items() if v.get("app", DEFAULT_APP) == app]
         people = d.get("person") or [st.entity_id for st in hass.states.async_all("person")]
         if d.get("person"):
             users = set()
@@ -224,7 +235,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             ]
 
         aps: dict[str, Any] = {
-            "alert": {"title": "My Home", "body": "Aviso nuevo"},
+            "alert": {"title": APPS[app]["name"], "body": "Aviso nuevo"},
             "mutable-content": 1,
             "interruption-level": d["level"],
         }
@@ -238,10 +249,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         for dev_id, dev in targets:
             payload = {"aps": aps, "v": 1, "e": encrypt(dev["key"], secret)}
             res = await hub.apns.send(dev["token"], payload, sandbox=dev["sandbox"], collapse_id=collapse,
-                                      priority=5 if d["level"] == "passive" else 10)
+                                      priority=5 if d["level"] == "passive" else 10, topic=topic)
             if not res.ok and res.reason == "BadDeviceToken":
                 # Token from the other Apple environment (Xcode build vs TestFlight): try it once.
-                retry = await hub.apns.send(dev["token"], payload, sandbox=not dev["sandbox"], collapse_id=collapse)
+                retry = await hub.apns.send(dev["token"], payload, sandbox=not dev["sandbox"], collapse_id=collapse,
+                                            topic=topic)
                 if retry.ok:
                     dev["sandbox"] = not dev["sandbox"]
                     changed, res = True, retry
@@ -259,7 +271,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await hub.save()
 
         fallback = []
-        if d["fallback"]:
+        if fallback_on:
             for pid in people:
                 st = hass.states.get(pid)
                 if not st or (st.attributes.get("user_id") and st.attributes["user_id"] in reached):
@@ -307,7 +319,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return out
 
     def _targets(person: list[str] | None) -> list[tuple[str, dict[str, Any]]]:
-        targets = list(hub.devices.items())
+        # Badges and Live Activities belong to My Home.
+        targets = [(k, v) for k, v in hub.devices.items() if v.get("app", DEFAULT_APP) == DEFAULT_APP]
         if person:
             users = set()
             for pid in person:
@@ -414,6 +427,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             user = await hass.auth.async_get_user(dev.get("user_id") or "")
             out.append({
                 "name": dev.get("name"),
+                "app": dev.get("app", DEFAULT_APP),
                 "user": user.name if user else None,
                 "environment": "sandbox" if dev.get("sandbox") else "production",
                 "registered": time.strftime("%Y-%m-%d %H:%M", time.localtime(dev.get("updated", 0))),

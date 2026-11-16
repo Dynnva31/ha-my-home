@@ -46,8 +46,12 @@ notify:
     actions:
       selector:
         object:
+    app:
+      default: home
+      selector:
+        select:
+          options: ["home", "menu"]
     fallback:
-      default: true
       selector:
         boolean:
 register:
@@ -70,6 +74,11 @@ register:
     name:
       selector:
         text:
+    app:
+      default: home
+      selector:
+        select:
+          options: ["home", "menu"]
 unregister:
   fields:
     device_id:

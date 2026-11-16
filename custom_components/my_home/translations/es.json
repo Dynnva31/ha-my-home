@@ -77,6 +77,10 @@
         "color": {
           "name": "Color",
           "description": "red, orange, yellow, green, blue, cyan, purple, gray o #RRGGBB."
+        },
+        "app": {
+          "name": "App",
+          "description": "Qué app muestra el aviso: home (My Home) o menu (Menu)."
         }
       }
     },
@@ -103,6 +107,10 @@
         "name": {
           "name": "name",
           "description": "name"
+        },
+        "app": {
+          "name": "App",
+          "description": "A qué app pertenece este registro del iPhone."
         }
       }
     },

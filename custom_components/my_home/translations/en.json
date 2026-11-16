@@ -77,6 +77,10 @@
         "color": {
           "name": "Color",
           "description": "red, orange, yellow, green, blue, cyan, purple, gray or #RRGGBB."
+        },
+        "app": {
+          "name": "App",
+          "description": "Which app shows the notice: home (My Home) or menu (Menu)."
         }
       }
     },
@@ -103,6 +107,10 @@
         "name": {
           "name": "name",
           "description": "name"
+        },
+        "app": {
+          "name": "App",
+          "description": "Which app this phone registration belongs to."
         }
       }
     },

@@ -18,3 +18,12 @@ STORAGE_VERSION = 1
 # Fired when someone taps a button on a notice. Same event the Home Assistant
 # companion app fires, so existing automations keep working unchanged.
 EVENT_ACTION = "mobile_app_notification_action"
+
+# Each app of the house that receives notices: its bundle id (APNs topic) and
+# the placeholder Apple shows if a notice cannot be decrypted on the phone.
+# One APNs key (.p8) signs for every app of the team.
+APPS = {
+    "home": {"topic": "com.danival.home", "name": "My Home"},
+    "menu": {"topic": "com.danival.menu", "name": "Menu"},
+}
+DEFAULT_APP = "home"
