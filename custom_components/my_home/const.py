@@ -25,5 +25,6 @@ EVENT_ACTION = "mobile_app_notification_action"
 APPS = {
     "home": {"topic": "com.danival.home", "name": "My Home"},
     "menu": {"topic": "com.danival.menu", "name": "Menu"},
+    "networth": {"topic": "com.danival.patrimonio", "name": "Networth"},
 }
 DEFAULT_APP = "home"

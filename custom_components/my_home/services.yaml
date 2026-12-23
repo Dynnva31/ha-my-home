@@ -50,7 +50,7 @@ notify:
       default: home
       selector:
         select:
-          options: ["home", "menu"]
+          options: ["home", "menu", "networth"]
     fallback:
       selector:
         boolean:
@@ -78,7 +78,7 @@ register:
       default: home
       selector:
         select:
-          options: ["home", "menu"]
+          options: ["home", "menu", "networth"]
 unregister:
   fields:
     device_id:

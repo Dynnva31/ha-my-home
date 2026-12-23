@@ -82,7 +82,7 @@ NOTIFY_SCHEMA = vol.Schema(
         vol.Optional("level", default="active"): vol.In(LEVELS),
         vol.Optional("sound", default=True): cv.boolean,
         vol.Optional("actions", default=[]): vol.All(cv.ensure_list, [ACTION_SCHEMA], vol.Length(max=4)),
-        # The app that shows the notice ("home" = My Home, "menu" = Menu).
+        # The app that shows the notice ("home" = My Home, "menu" = Menu, "networth" = Networth).
         vol.Optional("app", default=DEFAULT_APP): vol.In(list(APPS)),
         # Someone without the app yet (or whose phone could not be reached)
         # still gets the notice, through the Home Assistant companion app.
